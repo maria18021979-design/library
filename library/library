@@ -1,0 +1,397 @@
+import json
+from abc import ABC, abstractmethod
+class Person(ABC):
+    def __init__(self, name):
+        self.name = name
+
+    @abstractmethod
+    def menu(self, library):
+        pass
+
+class Librarian(Person):
+    def menu(self, library):
+        while True:
+            print("\nМеню библиотекаря:", self.name)
+            print("1) Добавить книгу")
+            print("2) Удалить книгу")
+            print("3) Зарегистрировать пользователя")
+            print("4) Список пользователей")
+            print("5) Список всех книг")
+            print("0) Выход")
+
+            c = input("Выберите: ").strip()
+
+            if c == "1":
+                title = input("Название: ").strip()
+                author = input("Автор: ").strip()
+                library.add_book(title, author)
+
+            elif c == "2":
+                title = input("Название книги для удаления: ").strip()
+                library.delete_book(title)
+
+            elif c == "3":
+                username = input("Имя пользователя: ").strip()
+                library.register_user(username)
+
+            elif c == "4":
+                library.list_users()
+
+            elif c == "5":
+                library.list_books_with_status()
+
+            elif c == "0":
+                break
+            else:
+                print("Неверный выбор")
+
+
+class User(Person):
+    def __init__(self, name):
+        super().__init__(name)
+        self.__borrowed_books = [] 
+
+    def get_borrowed_books(self):
+        return self.__borrowed_books
+
+    def add_borrowed(self, title):
+        if title not in self.__borrowed_books:
+            self.__borrowed_books.append(title)
+
+    def remove_borrowed(self, title):
+        if title in self.__borrowed_books:
+            self.__borrowed_books.remove(title)
+            return True
+        return False
+
+    def menu(self, library):
+        while True:
+            print("\nМеню пользователя:", self.name)
+            print("1) Просмотреть доступные книги")
+            print("2) Взять книгу")
+            print("3) Вернуть книгу")
+            print("4) Мои книги")
+            print("0) Выход")
+
+            c = input("Выберите: ").strip()
+
+            if c == "1":
+                library.show_available_books()
+
+            elif c == "2":
+                title = input("Название книги: ").strip()
+                library.take_book(self.name, title)
+
+            elif c == "3":
+                title = input("Название книги: ").strip()
+                library.return_book(self.name, title)
+
+            elif c == "4":
+                library.show_my_books(self.name)
+
+            elif c == "0":
+                break
+            else:
+                print("Неверный выбор")
+
+class Book:
+    def __init__(self, title, author):
+        self.__title = title
+        self.__author = author
+        self.__available = True
+        self.__borrowed_by = None
+
+    def get_title(self):
+        return self.__title
+
+    def get_author(self):
+        return self.__author
+
+    def is_available(self):
+        return self.__available
+
+    def get_borrowed_by(self):
+        return self.__borrowed_by
+
+    def take(self, username):
+        if self.__available == False:
+            return False
+        self.__available = False
+        self.__borrowed_by = username
+        return True
+
+    def put_back(self):
+        self.__available = True
+        self.__borrowed_by = None
+
+class Library:
+    def __init__(self):
+        self.__books = []
+        self.__users = []
+        self.__librarians = []
+        self.load()
+
+        if len(self.__librarians) == 0:
+            self.__librarians.append(Librarian("Мария"))
+            self.save()
+
+    def get_books(self):
+        return self.__books
+
+    def get_users(self):
+        return self.__users
+
+    def get_librarians(self):
+        return self.__librarians
+
+    def save(self):
+        books_data = []
+        for b in self.__books:
+            books_data.append({
+                "title": b.get_title(),
+                "author": b.get_author(),
+                "available": b.is_available(),
+                "borrowed_by": b.get_borrowed_by()
+            })
+
+        users_data = []
+        for u in self.__users:
+            users_data.append({
+                "name": u.name,
+                "borrowed": u.get_borrowed_books()
+            })
+
+        libs_data = []
+        for l in self.__librarians:
+            libs_data.append({"name": l.name})
+
+        with open("books.txt", "w", encoding="utf-8") as f:
+            json.dump(books_data, f, ensure_ascii=False, indent=2)
+
+        with open("users.txt", "w", encoding="utf-8") as f:
+            json.dump(users_data, f, ensure_ascii=False, indent=2)
+
+        with open("librarians.txt", "w", encoding="utf-8") as f:
+            json.dump(libs_data, f, ensure_ascii=False, indent=2)
+
+    def load(self):
+        try:
+            with open("books.txt", "r", encoding="utf-8") as f:
+                data = json.load(f)
+                self.__books = []
+                for x in data:
+                    b = Book(x["title"], x["author"])
+                    if x.get("available", True) == False:
+                        b.take(x.get("borrowed_by", ""))
+                    self.__books.append(b)
+        except:
+            self.__books = []
+
+        try:
+            with open("users.txt", "r", encoding="utf-8") as f:
+                data = json.load(f)
+                self.__users = []
+                for x in data:
+                    u = User(x["name"])
+                    for t in x.get("borrowed", []):
+                        u.add_borrowed(t)
+                    self.__users.append(u)
+        except:
+            self.__users = []
+
+        try:
+            with open("librarians.txt", "r", encoding="utf-8") as f:
+                data = json.load(f)
+                self.__librarians = []
+                for x in data:
+                    self.__librarians.append(Librarian(x["name"]))
+        except:
+            self.__librarians = []
+
+    def find_book(self, title):
+        title = title.strip()
+        for b in self.__books:
+            if b.get_title().strip() == title:
+                return b
+        return None
+
+    def find_user(self, name):
+        name = name.strip()
+        for u in self.__users:
+            if u.name.strip() == name:
+                return u
+        return None
+
+    def find_librarian(self, name):
+        name = name.strip()
+        for l in self.__librarians:
+            if l.name.strip() == name:
+                return l
+        return None
+
+    def add_book(self, title, author):
+        title = title.strip()
+        author = author.strip()
+        if self.find_book(title) != None:
+            print("Такая книга уже есть")
+            return
+        self.__books.append(Book(title, author))
+        self.save()
+        print("Книга добавлена")
+
+    def delete_book(self, title):
+        title = title.strip()
+        b = self.find_book(title)
+        if b == None:
+            print("Книга не найдена")
+            return
+        if b.is_available() == False:
+            print("Книга выдана, удалить нельзя")
+            return
+        self.__books.remove(b)
+        self.save()
+        print("Книга удалена")
+
+    def register_user(self, name):
+        name = name.strip()
+        if self.find_user(name) != None:
+            print("Пользователь уже существует")
+            return
+        self.__users.append(User(name))
+        self.save()
+        print("Пользователь зарегистрирован")
+
+    def list_users(self):
+        if len(self.__users) == 0:
+            print("Пользователей нет")
+            return
+        print("\nПользователи:")
+        for u in self.__users:
+            print("-", u.name)
+
+    def list_books_with_status(self):
+        if len(self.__books) == 0:
+            print("Книг нет")
+            return
+        print("\nКниги:")
+        for b in self.__books:
+            if b.is_available():
+                st = "доступна"
+            else:
+                st = "выдана (" + str(b.get_borrowed_by()) + ")"
+            print("-", "'" + b.get_title() + "' - " + b.get_author() + " [" + st + "]")
+
+    def show_available_books(self):
+        ok = False
+        print("\nДоступные книги:")
+        for b in self.__books:
+            if b.is_available():
+                print("-", "'" + b.get_title() + "' - " + b.get_author())
+                ok = True
+        if ok == False:
+            print("Нет доступных книг")
+
+    def take_book(self, username, title):
+        username = username.strip()
+        title = title.strip()
+
+        u = self.find_user(username)
+        b = self.find_book(title)
+
+        if u == None:
+            print("Пользователь не найден")
+            return
+
+        if b == None:
+            print("Книга не найдена")
+            return
+
+        if b.is_available() == False:
+            print("Книга уже выдана пользователю:", b.get_borrowed_by())
+            return
+
+        b.take(username)
+        u.add_borrowed(title)
+        self.save()
+        print("Книга выдана")
+
+    def return_book(self, username, title):
+        username = username.strip()
+        title = title.strip()
+
+        u = self.find_user(username)
+        b = self.find_book(title)
+
+        if u == None:
+            print("Пользователь не найден")
+            return
+
+        if b == None:
+            print("Книга не найдена")
+            return
+
+        if title not in u.get_borrowed_books():
+            print("Эта книга не числится за вами")
+            return
+
+        if b.get_borrowed_by() != username:
+            print("Книга числится за другим пользователем")
+            return
+
+        b.put_back()
+        u.remove_borrowed(title)
+        self.save()
+        print("Книга возвращена")
+
+    def show_my_books(self, username):
+        username = username.strip()
+        u = self.find_user(username)
+        if u == None:
+            print("Пользователь не найден")
+            return
+        sp = u.get_borrowed_books()
+        if len(sp) == 0:
+            print("У вас нет взятых книг")
+            return
+        print("\nМои книги:")
+        for t in sp:
+            print("-", t)
+
+def main():
+    library = Library()
+
+    while True:
+        print("\nБиблиотека:")
+        print("1) Библиотекарь")
+        print("2) Пользователь")
+        print("0) Выход")
+
+        role = input("Выберите роль: ").strip()
+
+        if role == "1":
+            name = input("Имя библиотекаря: ").strip()
+            lib = library.find_librarian(name)
+            if lib == None:
+                print("Библиотекарь не найден")
+            else:
+                lib.menu(library)
+
+        elif role == "2":
+            name = input("Имя пользователя: ").strip()
+            user = library.find_user(name)
+            if user == None:
+                print("Пользователь не найден. Зарегистрируйтесь у библиотекаря")
+            else:
+                user.menu(library)
+
+        elif role == "0":
+            library.save()
+            print("До свидания!")
+            break
+
+        else:
+            print("Неверный выбор")
+
+
+if __name__ == "__main__":
+    main()

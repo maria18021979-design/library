@@ -1,0 +1,8 @@
+[
+  {
+    "title": "Война и мир",
+    "author": "Толстой",
+    "available": true,
+    "borrowed_by": null
+  }
+]
